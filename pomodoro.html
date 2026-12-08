@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grumpy Tomato Timer</title>
+<meta name="claude:search" content="A Pomodoro timer with a dramatic cartoon tomato mascot. Pick focus, short break or long break, press start, and the tomato changes its face and trash-talks you with jokes. Bold ketchup-and-mustard look. Also called a focus timer or productivity timer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Figtree:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one centered poster-card, tomato on top, huge clock, chunky buttons. Single theme by choice. */
+:root{
+  --ink:#1d1210; --tomato:#e63b2e; --leaf:#2f9e44; --paper:#fff8e8;
+  --bg:#ffd84d; --display:"Bagel Fat One","Arial Black",Impact,sans-serif; --body:"Figtree",system-ui,sans-serif;
+  color-scheme:light;
+}
+body[data-mode="short"]{--bg:#8fe3bf}
+body[data-mode="long"]{--bg:#a9c8ff}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-weight:500;transition:background .4s;padding:16px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-mode="focus">
+
+<main class="wrap">
+<style>
+.wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:18px;align-items:stretch}
+h1{font-family:var(--display);font-weight:400;font-size:clamp(34px,9vw,52px);line-height:.95;margin:8px 0 0;text-align:center;text-wrap:balance;letter-spacing:.5px}
+h1 span{color:var(--tomato);-webkit-text-stroke:2px var(--ink);paint-order:stroke fill}
+.sub{margin:0;text-align:center;font-weight:700}
+</style>
+<h1>Pomodoro, but <span>dramatic.</span></h1>
+<p class="sub">Work 25. Rest 5. Obey the tomato.</p>
+
+<section class="card" aria-label="Timer">
+<style>
+.card{background:var(--paper);border:4px solid var(--ink);border-radius:28px;box-shadow:8px 8px 0 var(--ink);padding:20px 18px 24px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.tab{border:3px solid var(--ink);background:#fff;border-radius:999px;padding:8px 16px;font-weight:700}
+.tab[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.tab:hover{transform:translateY(-2px)}
+.bubble{position:relative;background:#fff;border:3px solid var(--ink);border-radius:18px;padding:12px 16px;text-align:center;font-weight:700;min-height:3.4em;width:100%;display:flex;align-items:center;justify-content:center;text-wrap:balance}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-13px;width:20px;height:20px;background:#fff;border-right:3px solid var(--ink);border-bottom:3px solid var(--ink);transform:translateX(-50%) rotate(45deg)}
+.tomato{width:min(260px,70%);height:auto;margin-top:8px;overflow:visible}
+.tomato .face{display:none}
+.tomato[data-face="idle"] .f-idle,.tomato[data-face="focus"] .f-focus,.tomato[data-face="chill"] .f-chill,.tomato[data-face="party"] .f-party{display:block}
+.tomato .body{transform-origin:100px 180px}
+.tomato.running .body{animation:wobble 1.2s ease-in-out infinite}
+.tomato[data-face="party"] .body{animation:hop .5s ease-in-out infinite}
+@keyframes wobble{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+@keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+.clock{font-family:var(--display);font-size:clamp(76px,22vw,120px);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:2px;margin:4px 0 0}
+.mode-name{font-weight:700;text-transform:uppercase;letter-spacing:.14em;font-size:14px;margin-top:-6px}
+.meter{width:100%;height:18px;border:3px solid var(--ink);border-radius:999px;background:#fff;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--tomato);transition:width .25s linear}
+.btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;width:100%}
+.btn{border:4px solid var(--ink);border-radius:18px;padding:14px 28px;font-family:var(--display);font-size:26px;box-shadow:5px 5px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--ink)}
+.btn:active{transform:translate(4px,4px);box-shadow:1px 1px 0 var(--ink)}
+.go{background:var(--tomato);color:#fff;min-width:170px;-webkit-text-stroke:1px var(--ink);paint-order:stroke fill}
+.reset{background:#fff;font-size:20px;padding:14px 20px}
+.hint{font-size:13px;margin:0;opacity:.75}
+</style>
+
+<div class="tabs" role="group" aria-label="Choose a timer">
+  <button class="tab" id="tab-focus" data-mode="focus" aria-pressed="true">Focus 25</button>
+  <button class="tab" id="tab-short" data-mode="short" aria-pressed="false">Snack 5</button>
+  <button class="tab" id="tab-long" data-mode="long" aria-pressed="false">Nap 15</button>
+</div>
+
+<div class="bubble" id="quip" aria-live="polite">Click start. Procrastination is nervous.</div>
+
+<svg class="tomato" id="tomato" data-face="idle" viewBox="0 0 200 200" role="img" aria-label="A cartoon tomato with a changing face">
+  <ellipse cx="100" cy="188" rx="62" ry="8" fill="#1d1210" opacity=".18"/>
+  <g class="body">
+    <ellipse cx="100" cy="115" rx="82" ry="70" fill="#e63b2e" stroke="#1d1210" stroke-width="6"/>
+    <path d="M44 88 Q52 62 78 54" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".55"/>
+    <path d="M100 52 L84 30 L100 40 L108 18 L118 40 L140 32 L122 54 Z" fill="#2f9e44" stroke="#1d1210" stroke-width="5" stroke-linejoin="round"/>
+    <g class="face f-idle">
+      <circle cx="70" cy="110" r="9" fill="#1d1210"/><circle cx="130" cy="110" r="9" fill="#1d1210"/>
+      <circle cx="73" cy="106" r="3" fill="#fff"/><circle cx="133" cy="106" r="3" fill="#fff"/>
+      <path d="M82 140 Q100 154 118 140" fill="none" stroke="#1d1210" stroke-width="6" stroke-linecap="round"/>
+    </g>
+    <g class="face f-focus">
+      <path d="M52 90 L88 106 M148 90 L112 106" stroke="#1d1210" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="72" cy="116" r="8" fill="#1d1210"/><circle cx="128" cy="116" r="8" fill="#1d1210"/>
+      <path d="M80 148 L90 142 L100 148 L110 142 L120 148" fill="none" stroke="#1d1210" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M150 70 Q156 82 150 88 Q144 82 150 70 Z" fill="#8fd3ff" stroke="#1d1210" stroke-width="3"/>
+    </g>
+    <g class="face f-chill">
+      <rect x="48" y="98" width="42" height="26" rx="9" fill="#1d1210"/><rect x="110" y="98" width="42" height="26" rx="9" fill="#1d1210"/>
+      <path d="M90 108 L110 108" stroke="#1d1210" stroke-width="6"/>
+      <path d="M56 104 L68 104" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".6"/>
+      <path d="M78 140 Q100 162 122 140" fill="none" stroke="#1d1210" stroke-width="6" stroke-linecap="round"/>
+    </g>
+    <g class="face f-party">
+      <path d="M56 114 Q70 96 84 114 M116 114 Q130 96 144 114" fill="none" stroke="#1d1210" stroke-width="7" stroke-linecap="round"/>
+      <path d="M76 134 Q100 176 124 134 Z" fill="#1d1210" stroke="#1d1210" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M90 152 Q100 144 110 152 Q100 160 90 152 Z" fill="#ff8fa3"/>
+    </g>
+  </g>
+</svg>
+
+<div class="clock" id="clock" role="timer" aria-live="off">25:00</div>
+<div class="mode-name" id="modeName">Focus</div>
+<div class="meter" aria-hidden="true"><i id="meter"></i></div>
+
+<div class="btns">
+  <button class="btn go" id="go">Start</button>
+  <button class="btn reset" id="reset">Reset</button>
+</div>
+<p class="hint">Tip: press Space to start or pause.</p>
+</section>
+
+<section class="harvest" aria-label="Progress">
+<style>
+.harvest{background:var(--paper);border:4px solid var(--ink);border-radius:22px;box-shadow:6px 6px 0 var(--ink);padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.harvest b{font-family:var(--display);font-weight:400;font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
+.harvest p{margin:0;font-weight:700}
+.slots{display:flex;gap:8px}
+.slot{width:28px;height:28px;border-radius:50%;border:3px solid var(--ink);background:#fff}
+.slot.on{background:var(--tomato)}
+</style>
+<p>Tomatoes harvested today<br><b id="count">0</b></p>
+<div>
+  <p style="font-size:13px;margin-bottom:6px">Next nap after 4</p>
+  <div class="slots" id="slots"><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span></div>
+</div>
+</section>
+<p class="sub" style="font-size:13px;opacity:.8">No tomatoes were harmed. Several were yelled at.</p>
+</main>
+
+<script>
+(function(){
+  var MODES={focus:{min:25,name:"Focus"},short:{min:5,name:"Snack break"},long:{min:15,name:"Nap break"}};
+  var QUIPS={
+    idle:["Click start. Procrastination is nervous.","Ready when you are. The tomato is not.","One task. One tomato. No excuses.","Your to-do list is staring at you."],
+    focus:["Phone down. Slowly. Nobody gets hurt.","Tab number 47 can wait. Close it.","The group chat will survive 25 minutes.","Do the thing. The tomato is watching.","Future you is already saying thanks."],
+    paused:["Paused. Did a squirrel happen?","The tomato is judging you quietly.","Pausing is fine. Quitting is dramatic."],
+    chill:["Stretch like a cat. Go on.","Drink water. Not coffee number five.","Look at something far away. A tree. A wall.","You earned this. Mostly."],
+    done:["DING! One tomato, fully squashed.","Absolute legend. Go touch grass.","The tomato is proud. Don't tell it I said so."],
+    chillDone:["Break over. The tomato is back and hungry.","Back to work. Gently. Like a ninja."]
+  };
+  var $=function(id){return document.getElementById(id)};
+  var clock=$("clock"),meter=$("meter"),go=$("go"),quip=$("quip"),tomato=$("tomato"),countEl=$("count"),modeName=$("modeName");
+  var mode="focus",total=MODES.focus.min*60000,remaining=total,running=false,endAt=0,timer=null,cycle=0,count=0,audio=null;
+
+  function pick(a){return a[Math.floor(Math.random()*a.length)]}
+  function say(k){quip.textContent=pick(QUIPS[k])}
+  function today(){return new Date().toISOString().slice(0,10)}
+  function load(){try{var s=JSON.parse(localStorage.getItem("grumpyTomato")||"{}");if(s.day===today()){count=s.count||0;cycle=s.cycle||0}}catch(e){}}
+  function save(){try{localStorage.setItem("grumpyTomato",JSON.stringify({day:today(),count:count,cycle:cycle}))}catch(e){}}
+  function fmt(ms){var s=Math.max(0,Math.ceil(ms/1000)),m=Math.floor(s/60),r=s%60;return (m<10?"0":"")+m+":"+(r<10?"0":"")+r}
+
+  function setFace(f){tomato.setAttribute("data-face",f)}
+  function render(){
+    var t=fmt(remaining);
+    clock.textContent=t;
+    document.title=(running?t+" · ":"")+"Grumpy Tomato Timer";
+    meter.style.width=(100*(1-remaining/total))+"%";
+    go.textContent=running?"Pause":(remaining<total?"Resume":"Start");
+    countEl.textContent=count;
+    var slots=document.querySelectorAll(".slot");
+    for(var i=0;i<slots.length;i++){slots[i].className="slot"+(i<cycle?" on":"")}
+    tomato.classList.toggle("running",running);
+  }
+
+  function setMode(m,keepQuip){
+    stop();
+    mode=m;total=MODES[m].min*60000;remaining=total;
+    document.body.setAttribute("data-mode",m);
+    modeName.textContent=MODES[m].name;
+    ["focus","short","long"].forEach(function(k){$("tab-"+k).setAttribute("aria-pressed",String(k===m))});
+    setFace(m==="focus"?"idle":"chill");
+    if(!keepQuip)say(m==="focus"?"idle":"chill");
+    render();
+  }
+
+  function beep(){
+    try{
+      if(!audio)return;
+      [0,0.22,0.44].forEach(function(d,i){
+        var o=audio.createOscillator(),g=audio.createGain();
+        o.type="square";o.frequency.value=i===2?988:740;
+        g.gain.value=0.08;o.connect(g);g.connect(audio.destination);
+        o.start(audio.currentTime+d);o.stop(audio.currentTime+d+0.16);
+      });
+    }catch(e){}
+  }
+
+  function tick(){
+    remaining=endAt-Date.now();
+    if(remaining<=0){finish();return}
+    render();
+  }
+  function start(){
+    try{if(!audio){audio=new (window.AudioContext||window.webkitAudioContext)()}if(audio.state==="suspended")audio.resume()}catch(e){}
+    if(running)return;
+    running=true;endAt=Date.now()+remaining;
+    timer=setInterval(tick,250);
+    setFace(mode==="focus"?"focus":"chill");
+    say(mode==="focus"?"focus":"chill");
+    render();
+  }
+  function stop(){running=false;clearInterval(timer);timer=null}
+  function pause(){
+    remaining=Math.max(0,endAt-Date.now());stop();
+    setFace(mode==="focus"?"idle":"chill");
+    say("paused");render();
+  }
+  function finish(){
+    stop();remaining=0;beep();
+    var wasFocus=mode==="focus";
+    if(wasFocus){count++;cycle++;save()}
+    setFace("party");render();
+    quip.textContent=pick(wasFocus?QUIPS.done:QUIPS.chillDone);
+    var next=wasFocus?(cycle>=4?"long":"short"):"focus";
+    if(wasFocus&&cycle>=4){cycle=0;save()}
+    setTimeout(function(){setMode(next,true);quip.textContent=quip.textContent+(wasFocus?" Break is ready.":" Next tomato is ready.")},3200);
+  }
+
+  go.addEventListener("click",function(){running?pause():start()});
+  $("reset").addEventListener("click",function(){setMode(mode)});
+  document.querySelectorAll(".tab").forEach(function(b){b.addEventListener("click",function(){setMode(b.getAttribute("data-mode"))})});
+  document.addEventListener("keydown",function(e){
+    if(e.code==="Space"&&e.target.tagName!=="BUTTON"){e.preventDefault();running?pause():start()}
+  });
+  load();render();
+})();
+</script>
+</body>
+</html>
